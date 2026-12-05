@@ -45,7 +45,7 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
-    'django.contrib.staticfiles',"accounts" , "alerts" , "monitoring" , "rest_framework" , "pytest" , 'rest_framework_simplejwt'
+    'django.contrib.staticfiles',"accounts" , "alerts" , "monitoring" , "rest_framework"
 ]
 
 MIDDLEWARE = [
