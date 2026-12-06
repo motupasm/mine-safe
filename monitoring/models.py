@@ -28,7 +28,7 @@ class Sensor(models.Model):
     zone = models.ForeignKey(MineZone , on_delete=models.PROTECT , related_name="sensors")
     serial_number = models.CharField(max_length=64 , unique=True)
     sensor_type = models.CharField(max_length=100 , choices=SensorType.choices)
-    status = models.CharField(max_length=10 , choices=Status.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     last_seen_at = models.DateTimeField(null=True , blank=True)
     
     def __str__(self):
