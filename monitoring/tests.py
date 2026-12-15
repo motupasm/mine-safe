@@ -162,12 +162,20 @@ def test_repeated_breach_does_not_create_new_alert(co_sensor, co_rule):
     assert Alert.objects.count() == 1
 
 
-def test_worse_reading_creates_new_alert(co_sensor, co_rule):
+def test_worse_reading_escalates_existing_alert(co_sensor, co_rule):
     client = client_for("operator")
-    post_value(client, 65)
+
+    first = post_value(client, 65)
+    original_alert_id = first.data["alert"]["id"]
+
     response = post_value(client, 120)
+
     assert response.data["alert"]["severity"] == "evacuate"
-    assert Alert.objects.count() == 2
+    assert response.data["alert"]["id"] == original_alert_id
+    assert Alert.objects.count() == 1
+
+    alert = Alert.objects.get()
+    assert alert.severity == Alert.Severity.EVACUATE
 
 
 def test_less_severe_reading_after_worse_one_creates_no_alert(co_sensor, co_rule):

@@ -1,4 +1,6 @@
 from .models import Alert, AlertRule
+from monitoring.models import Sensor
+from django.db import transaction
 from django.utils import timezone
 
 
@@ -38,27 +40,91 @@ def severity_for(rule, value):
     return None
 
 
-def has_ongoing_alert(sensor, severity):
-    """True if this sensor already has an ongoing alert at this severity or worse."""
-    at_or_above = [s for s, rank in SEVERITY_RANK.items() if rank >= SEVERITY_RANK[severity]]
-    return Alert.objects.filter(
-        reading__sensor=sensor,
-        status__in=ONGOING,
-        severity__in=at_or_above,
-    ).exists()
-
-
 def evaluate_reading(reading):
-    """Create an alert if the reading crosses a limit. Returns the alert or None."""
+    """
+    Create one alert per ongoing sensor issue.
+    Escalate an existing alert when a higher severity is reached.
+    """
     rule = find_rule(reading.sensor)
     if rule is None:
         return None
+
     severity = severity_for(rule, reading.value)
     if severity is None:
         return None
-    if has_ongoing_alert(reading.sensor, severity):
+
+    with transaction.atomic():
+        Sensor.objects.select_for_update().get(pk=reading.sensor_id)
+
+        existing_alert = (
+            Alert.objects.select_for_update()
+            .filter(
+                reading__sensor_id=reading.sensor_id,
+                status__in=ONGOING,
+            )
+            .order_by("triggered_at")
+            .first()
+        )
+
+        if existing_alert:
+            current_rank = SEVERITY_RANK[existing_alert.severity]
+            new_rank = SEVERITY_RANK[severity]
+
+            if new_rank > current_rank:
+                existing_alert.severity = severity
+                existing_alert.save(update_fields=["severity"])
+                return existing_alert
+
+            return None
+
+        return Alert.objects.create(
+            reading=reading,
+            rule=rule,
+            severity=severity,
+        )
+
+    """
+    Create one alert per ongoing sensor issue.
+    Escalate an existing alert when a higher severity is reached.
+    """
+    rule = find_rule(reading.sensor)
+    if rule is None:
         return None
-    return Alert.objects.create(reading=reading, rule=rule, severity=severity)
+
+    severity = severity_for(rule, reading.value)
+    if severity is None:
+        return None
+
+    with transaction.atomic():
+        # Serialize alert evaluation for this sensor.
+        Sensor.objects.select_for_update().get(pk=reading.sensor_id)
+
+        existing_alert = (
+            Alert.objects.select_for_update()
+            .filter(
+                reading__sensor_id=reading.sensor_id,
+                status__in=ONGOING,
+            )
+            .order_by("triggered_at")
+            .first()
+        )
+
+        if existing_alert:
+            current_rank = SEVERITY_RANK[existing_alert.severity]
+            new_rank = SEVERITY_RANK[severity]
+
+            if new_rank > current_rank:
+                existing_alert.severity = severity
+                existing_alert.save(update_fields=["severity"])
+
+            return existing_alert
+
+        return Alert.objects.create(
+            reading=reading,
+            rule=rule,
+            severity=severity,
+        )
+
 
 class InvalidTransition(Exception):
     """Raised when an alert is asked to move to a state it cannot move to."""
