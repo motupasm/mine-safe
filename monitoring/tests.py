@@ -145,3 +145,62 @@ def test_bad_values_are_rejected(co_sensor, bad_value):
     response = client_for("operator").post(URL, payload(value=bad_value), format="json")
     assert response.status_code == 400
     assert SensorReading.objects.count() == 0
+    
+# --- Alert de-duplication: one ongoing problem should be one alert ---
+
+def post_value(client, value, **overrides):
+    return client.post(URL, payload(value=value, **overrides), format="json")
+
+
+def test_repeated_breach_does_not_create_new_alert(co_sensor, co_rule):
+    client = client_for("operator")
+    first = post_value(client, 65)
+    second = post_value(client, 66)
+    assert first.data["alert"] is not None
+    assert second.data["alert"] is None
+    assert SensorReading.objects.count() == 2  # the data is still recorded
+    assert Alert.objects.count() == 1
+
+
+def test_worse_reading_creates_new_alert(co_sensor, co_rule):
+    client = client_for("operator")
+    post_value(client, 65)
+    response = post_value(client, 120)
+    assert response.data["alert"]["severity"] == "evacuate"
+    assert Alert.objects.count() == 2
+
+
+def test_less_severe_reading_after_worse_one_creates_no_alert(co_sensor, co_rule):
+    client = client_for("operator")
+    post_value(client, 120)
+    response = post_value(client, 65)
+    assert response.data["alert"] is None
+    assert Alert.objects.count() == 1
+
+
+def test_acknowledged_alert_still_counts_as_ongoing(co_sensor, co_rule):
+    client = client_for("operator")
+    post_value(client, 65)
+    alert = Alert.objects.get()
+    alert.status = Alert.Status.ACKNOWLEDGED
+    alert.save()
+    assert post_value(client, 66).data["alert"] is None
+
+
+def test_resolved_alert_allows_a_new_alert(co_sensor, co_rule):
+    client = client_for("operator")
+    post_value(client, 65)
+    alert = Alert.objects.get()
+    alert.status = Alert.Status.RESOLVED
+    alert.save()
+    response = post_value(client, 66)
+    assert response.data["alert"] is not None
+    assert Alert.objects.count() == 2
+
+
+def test_alerts_are_tracked_per_sensor(zone, co_sensor, co_rule):
+    Sensor.objects.create(zone=zone, serial_number="CO-002", sensor_type="co")
+    client = client_for("operator")
+    post_value(client, 65)
+    other = post_value(client, 65, sensor_serial="CO-002")
+    assert other.data["alert"] is not None
