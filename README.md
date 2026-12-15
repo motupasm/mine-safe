@@ -41,7 +41,17 @@ A diagram of the architecture and a database diagram are in the [docs folder](do
 - **Race conditions:** acknowledging and resolving lock the alert row, so two supervisors acting at the same moment cannot overwrite each other.
 - **Alert IDs are UUIDs**, so they cannot be guessed from the URL.
 
-Planned: tamper-evident audit log, rate limiting, HTTPS deployment, and a written threat model.
+Planned security improvements: tamper-evident audit logging, API rate limiting, and a documented threat model. The deployed API is served over HTTPS.
+
+## Live Demo
+
+The API is deployed on Render, with PostgreSQL hosted on Neon.
+
+- **API Base URL:** https://mine-safe.onrender.com/
+- **Swagger UI:** https://mine-safe.onrender.com/api/docs/
+- **ReDoc:** https://mine-safe.onrender.com/api/redoc/
+
+Authentication is required for protected endpoints. Use the demo setup instructions to understand how to configure sensors, zones, and alert rules.
 
 ## API
 
@@ -113,20 +123,25 @@ pytest
 
 ## Design decisions
 
-- **One alert per ongoing problem.** An alert counts as ongoing while it is open or acknowledged. A worse reading (danger, then evacuate) creates a new alert, and a reading after resolution starts a new one. Acknowledging an alert does not mean the danger is over.
+- **One alert per ongoing problem.** An alert counts as ongoing while it is open or acknowledged. Repeated readings do not create duplicate alerts. When a worse reading occurs, the existing alert is escalated (warning → danger → evacuate) while retaining its original ID. Once an alert is resolved, a later unsafe reading can create a new alert. Acknowledging an alert does not mean the danger is over.
 - **Plausible is not the same as safe.** A reading is rejected only if it is physically impossible. A deadly concentration is still a real reading, and it must raise an alert and never be discarded.
 - **Limits are data, not code.** Alert rules live in the database, can differ by zone, and handle "unsafe when high" (carbon monoxide) and "unsafe when low" (oxygen).
 - **The alert logic is separate from the web layer** (`alerts/services.py`), so a future message-queue consumer can reuse it unchanged.
 
 ## Roadmap
 
-- [x] Authenticated, validated ingestion with role-based access
-- [x] Alerts with an acknowledge and resolve life cycle
+## Roadmap
+
+- [x] Authenticated, validated sensor ingestion with role-based access
+- [x] Alert generation with warning, danger, and evacuate severity levels
+- [x] Alert deduplication and severity escalation
+- [x] Alert acknowledgment and resolution lifecycle
 - [x] Sensor simulator and demo data
-- [ ] Streaming ingestion over MQTT, and detection of sensors that go silent
-- [ ] Anomaly detection (rolling average and z-score)
+- [x] Production deployment with PostgreSQL and HTTPS
+- [ ] Streaming ingestion over MQTT and detection of sensors that go silent
+- [ ] Anomaly detection using rolling averages and z-scores
 - [ ] Incidents, worker records, and a tamper-evident audit log
-- [ ] Rate limiting, Docker, HTTPS, and a written threat model
+- [ ] API rate limiting, Docker, and a documented threat model
 
 ## Documentation
 
