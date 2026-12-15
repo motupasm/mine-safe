@@ -130,7 +130,7 @@ pytest
 
 ## Documentation
 
-- [Software requirements specification](docs/SRS.md)
+- [Software requirements specification](SRS Mine Safety Monitor.md)
 - [Architecture diagram](mine-safety-monitor-architecture.drawio.svg)
 - [Database diagram](docs/erd.svg)
 
