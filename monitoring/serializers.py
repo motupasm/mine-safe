@@ -8,6 +8,15 @@ from .models import Sensor
 
 MAX_FUTURE_SKEW = timedelta(minutes=5)
 
+# Physically possible values per sensor type: (lowest, highest). None means no upper bound.
+PLAUSIBLE_RANGE = {
+    Sensor.SensorType.OXYGEN: (0, 100),                # a percentage
+    Sensor.SensorType.CARBON_MONOXIDE: (0, None),      # a concentration cannot be negative
+    Sensor.SensorType.METHANE: (0, None),
+    Sensor.SensorType.NITROGEN_DIOXIDE: (0, None),
+    Sensor.SensorType.TEMPERATURE: (-50, 150),         # sanity bounds in degrees Celsius
+}
+
 class ReadingCreateSerializer(serializers.Serializer):
     sensor_serial = serializers.CharField(max_length = 64)
     value = serializers.FloatField()
@@ -31,5 +40,13 @@ class ReadingCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"sensor_serial": "Unknown sensor."})
         if sensor.status != Sensor.Status.ACTIVE:
             raise serializers.ValidationError({"sensor_serial": "Sensor is not active."})
+        
+        low, high = PLAUSIBLE_RANGE.get(sensor.sensor_type, (None, None))
+        value = attrs["value"]
+        if (low is not None and value < low) or (high is not None and value > high):
+            raise serializers.ValidationError(
+                {"value": f"{value} is not a possible {sensor.get_sensor_type_display()} reading."}
+            )
+        
         attrs["sensor"] = sensor
         return attrs

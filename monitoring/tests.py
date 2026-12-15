@@ -204,3 +204,35 @@ def test_alerts_are_tracked_per_sensor(zone, co_sensor, co_rule):
     post_value(client, 65)
     other = post_value(client, 65, sensor_serial="CO-002")
     assert other.data["alert"] is not None
+    
+    
+# --- Physically impossible values ---
+
+@pytest.mark.parametrize("bad_value", [-1, 100.5, 250])
+def test_impossible_oxygen_is_rejected(zone, bad_value):
+    Sensor.objects.create(zone=zone, serial_number="O2-001", sensor_type="o2")
+    response = client_for("operator").post(
+        URL, payload(sensor_serial="O2-001", value=bad_value, unit="%"), format="json"
+    )
+    assert response.status_code == 400
+    assert "value" in response.data
+    assert SensorReading.objects.count() == 0
+
+
+@pytest.mark.parametrize("edge_value", [0, 100])
+def test_oxygen_at_the_limits_is_accepted(zone, edge_value):
+    Sensor.objects.create(zone=zone, serial_number="O2-001", sensor_type="o2")
+    response = client_for("operator").post(
+        URL, payload(sensor_serial="O2-001", value=edge_value, unit="%"), format="json"
+    )
+    assert response.status_code == 201
+
+
+def test_negative_gas_reading_is_rejected(co_sensor):
+    response = client_for("operator").post(URL, payload(value=-5), format="json")
+    assert response.status_code == 400
+    assert "value" in response.data
+
+
+def test_zero_gas_reading_is_accepted(co_sensor):
+    assert client_for("operator").post(URL, payload(value=0), format="json").status_code == 201
