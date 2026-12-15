@@ -1,4 +1,6 @@
 from .models import Alert, AlertRule
+from django.utils import timezone
+
 
 SEVERITY_RANK = {
     Alert.Severity.WARNING: 1,
@@ -57,3 +59,29 @@ def evaluate_reading(reading):
     if has_ongoing_alert(reading.sensor, severity):
         return None
     return Alert.objects.create(reading=reading, rule=rule, severity=severity)
+
+class InvalidTransition(Exception):
+    """Raised when an alert is asked to move to a state it cannot move to."""
+
+
+def acknowledge_alert(alert, user):
+    """open -> acknowledged. Records who saw it and when."""
+    if alert.status != Alert.Status.OPEN:
+        raise InvalidTransition("Only an open alert can be acknowledged.")
+    alert.status = Alert.Status.ACKNOWLEDGED
+    alert.acknowledged_by = user
+    alert.acknowledged_at = timezone.now()
+    alert.save(update_fields=["status", "acknowledged_by", "acknowledged_at"])
+    return alert
+
+
+def resolve_alert(alert, user):
+    """acknowledged -> resolved. Records who closed it and when."""
+    if alert.status != Alert.Status.ACKNOWLEDGED:
+        raise InvalidTransition("Only an acknowledged alert can be resolved.")
+    alert.status = Alert.Status.RESOLVED
+    alert.resolved_by = user
+    alert.resolved_at = timezone.now()
+    alert.save(update_fields=["status", "resolved_by", "resolved_at"])
+    return alert
+    
