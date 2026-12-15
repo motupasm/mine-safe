@@ -4,7 +4,7 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Sensor
+from .models import Sensor, SensorReading
 
 MAX_FUTURE_SKEW = timedelta(minutes=5)
 
@@ -49,4 +49,20 @@ class ReadingCreateSerializer(serializers.Serializer):
             )
         
         attrs["sensor"] = sensor
+        return attrs
+    
+class ReadingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SensorReading
+        fields = ["id", "value", "unit", "recorded_at", "received_at"]
+        read_only_fields = fields
+
+
+class ReadingQuerySerializer(serializers.Serializer):
+    start = serializers.DateTimeField(required=False)
+    end = serializers.DateTimeField(required=False)
+
+    def validate(self, attrs):
+        if "start" in attrs and "end" in attrs and attrs["start"] > attrs["end"]:
+            raise serializers.ValidationError("start must not be after end.")
         return attrs

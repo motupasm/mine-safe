@@ -1,17 +1,19 @@
-from django.shortcuts import render
+from datetime import timedelta
+
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.db import transaction
-
 
 from accounts.models import User
 from accounts.permissions import has_role
 from alerts.services import evaluate_reading
 
-from .models import SensorReading
-from .serializers import ReadingCreateSerializer
+from .models import Sensor, SensorReading
+from .serializers import ReadingCreateSerializer, ReadingQuerySerializer, ReadingSerializer
 
 class ReadingCreateView(APIView):
     permission_classes = [has_role(User.Role.OPERATOR , User.Role.SUPERVISOR, User.Role.ADMIN)]
@@ -35,3 +37,18 @@ class ReadingCreateView(APIView):
         return Response(body , status=status.HTTP_201_CREATED)
             
             
+class SensorReadingListView(ListAPIView):
+    serializer_class = ReadingSerializer
+    permission_classes = [has_role(*User.Role.values)]
+
+    def get_queryset(self):
+        sensor = get_object_or_404(Sensor, serial_number=self.kwargs["serial"])
+
+        query = ReadingQuerySerializer(data=self.request.query_params)
+        query.is_valid(raise_exception=True)
+        end = query.validated_data.get("end", timezone.now())
+        start = query.validated_data.get("start", end - timedelta(hours=24))
+
+        return SensorReading.objects.filter(
+            sensor=sensor, recorded_at__gte=start, recorded_at__lte=end
+        ).order_by("-recorded_at")

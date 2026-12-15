@@ -236,3 +236,68 @@ def test_negative_gas_reading_is_rejected(co_sensor):
 
 def test_zero_gas_reading_is_accepted(co_sensor):
     assert client_for("operator").post(URL, payload(value=0), format="json").status_code == 201
+    
+# --- Reading history for one sensor ---
+
+def history_url(serial="CO-001"):
+    return f"/api/sensors/{serial}/readings/"
+
+
+def make_reading(sensor, value, hours_ago):
+    return SensorReading.objects.create(
+        sensor=sensor, value=value, unit="ppm",
+        recorded_at=timezone.now() - timedelta(hours=hours_ago),
+    )
+
+
+def test_history_requires_login(co_sensor):
+    assert APIClient().get(history_url()).status_code == 401
+
+
+def test_any_role_can_read_history_newest_first(co_sensor):
+    make_reading(co_sensor, 1, hours_ago=3)
+    make_reading(co_sensor, 2, hours_ago=1)
+    make_reading(co_sensor, 3, hours_ago=2)
+    response = client_for("operator").get(history_url())
+    assert response.status_code == 200
+    assert [r["value"] for r in response.data["results"]] == [2, 3, 1]
+
+
+def test_history_defaults_to_the_last_24_hours(co_sensor):
+    make_reading(co_sensor, 1, hours_ago=2)
+    make_reading(co_sensor, 2, hours_ago=30)
+    response = client_for("operator").get(history_url())
+    assert [r["value"] for r in response.data["results"]] == [1]
+
+
+def test_history_respects_start_and_end(co_sensor):
+    make_reading(co_sensor, 1, hours_ago=10)
+    make_reading(co_sensor, 2, hours_ago=5)
+    make_reading(co_sensor, 3, hours_ago=1)
+    start = (timezone.now() - timedelta(hours=6)).isoformat()
+    end = (timezone.now() - timedelta(hours=2)).isoformat()
+    response = client_for("operator").get(history_url(), {"start": start, "end": end})
+    assert [r["value"] for r in response.data["results"]] == [2]
+
+
+def test_history_only_shows_the_requested_sensor(zone, co_sensor):
+    other = Sensor.objects.create(zone=zone, serial_number="CO-002", sensor_type="co")
+    make_reading(co_sensor, 1, hours_ago=1)
+    make_reading(other, 99, hours_ago=1)
+    response = client_for("operator").get(history_url("CO-001"))
+    assert [r["value"] for r in response.data["results"]] == [1]
+
+
+def test_history_for_unknown_sensor_is_404(db):
+    assert client_for("operator").get(history_url("NOPE")).status_code == 404
+
+
+def test_history_rejects_bad_dates(co_sensor):
+    response = client_for("operator").get(history_url(), {"start": "yesterday-ish"})
+    assert response.status_code == 400
+
+
+def test_history_rejects_start_after_end(co_sensor):
+    now = timezone.now()
+    params = {"start": now.isoformat(), "end": (now - timedelta(hours=1)).isoformat()}
+    assert client_for("operator").get(history_url(), params).status_code == 400
