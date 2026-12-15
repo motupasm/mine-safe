@@ -14,10 +14,30 @@ from alerts.services import evaluate_reading
 
 from .models import Sensor, SensorReading
 from .serializers import ReadingCreateSerializer, ReadingQuerySerializer, ReadingSerializer
+from drf_spectacular.utils import extend_schema
 
 class ReadingCreateView(APIView):
     permission_classes = [has_role(User.Role.OPERATOR , User.Role.SUPERVISOR, User.Role.ADMIN)]
     
+    
+    @extend_schema(
+    request=ReadingCreateSerializer,
+    responses={201: {
+        "type": "object",
+        "properties": {
+            "reading_id": {"type": "integer"},
+            "alert": {
+                "type": "object",
+                "nullable": True,
+                "properties": {
+                    "id": {"type": "string"},
+                    "severity": {"type": "string"},
+                },
+            },
+        },
+    }},
+    description="Submit a sensor reading and evaluate whether an alert should be triggered.",
+)
     def post(self, request):
         serializer = ReadingCreateSerializer(data = request.data)
         serializer.is_valid(raise_exception=True)

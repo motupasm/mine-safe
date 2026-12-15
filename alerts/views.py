@@ -12,6 +12,7 @@ from accounts.permissions import has_role
 from .models import Alert
 from .serializers import AlertSerializer
 from .services import InvalidTransition, acknowledge_alert, resolve_alert
+from drf_spectacular.utils import extend_schema
 
 ANY_ROLE = has_role(*User.Role.values)
 HANDLER_ROLES = has_role(User.Role.SUPERVISOR, User.Role.SAFETY_OFFICER, User.Role.ADMIN)
@@ -55,12 +56,22 @@ def move_alert(request, pk, transition):
 class AlertAcknowledgeView(APIView):
     permission_classes = [HANDLER_ROLES]
 
+    @extend_schema(
+        request=None,
+        responses=AlertSerializer,
+        description="Acknowledge an active alert."
+    )
     def post(self, request, pk):
         return move_alert(request, pk, acknowledge_alert)
 
 
 class AlertResolveView(APIView):
     permission_classes = [HANDLER_ROLES]
-
+    
+    @extend_schema(
+        request=None,
+        responses=AlertSerializer,
+        description="Resolve an acknowledged alert."
+    )
     def post(self, request, pk):
         return move_alert(request, pk, resolve_alert)
