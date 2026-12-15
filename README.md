@@ -145,9 +145,9 @@ pytest
 
 ## Documentation
 
-- [Software requirements specification](docs/SRS%20Mine%20Safety%20Monitor.md)
-- [Architecture diagram](docs/mine-safety-monitor-architecture.drawio.svg)
-- [Database diagram](docs/mine-safety-monitor-erd.drawio.svg)
+- [Software Requirements Specification](<SRS Mine Safety Monitor.md>)
+- [Architecture Diagram](mine-safety-monitor-architecture.drawio.svg)
+- [Database Diagram](mine-safety-monitor-erd.drawio.svg)
 
 ## About
 
