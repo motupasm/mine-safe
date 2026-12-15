@@ -131,7 +131,7 @@ pytest
 ## Documentation
 
 - [Software requirements specification](docs/SRS.md)
-- [Architecture diagram](docs/architecture.svg)
+- [Architecture diagram](mine-safety-monitor-architecture.drawio.svg)
 - [Database diagram](docs/erd.svg)
 
 ## About
