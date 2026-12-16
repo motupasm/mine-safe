@@ -13,7 +13,12 @@ from accounts.permissions import has_role
 from alerts.services import evaluate_reading
 
 from .models import Sensor, SensorReading
-from .serializers import ReadingCreateSerializer, ReadingQuerySerializer, ReadingSerializer
+from .serializers import (
+    ReadingCreateSerializer,
+    ReadingQuerySerializer,
+    ReadingSerializer,
+    SensorSerializer,
+)
 from drf_spectacular.utils import extend_schema
 
 class ReadingCreateView(APIView):
@@ -72,3 +77,12 @@ class SensorReadingListView(ListAPIView):
         return SensorReading.objects.filter(
             sensor=sensor, recorded_at__gte=start, recorded_at__lte=end
         ).order_by("-recorded_at")
+        
+
+
+class SensorListView(ListAPIView):
+    serializer_class = SensorSerializer
+    permission_classes = [has_role(*User.Role.values)]
+
+    def get_queryset(self):
+        return Sensor.objects.select_related("zone").all().order_by("serial_number")

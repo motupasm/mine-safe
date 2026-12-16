@@ -66,3 +66,27 @@ class ReadingQuerySerializer(serializers.Serializer):
         if "start" in attrs and "end" in attrs and attrs["start"] > attrs["end"]:
             raise serializers.ValidationError("start must not be after end.")
         return attrs
+    
+class SensorSerializer(serializers.ModelSerializer):
+    sensor_type_display = serializers.CharField(
+        source="get_sensor_type_display",
+        read_only=True
+    )
+    zone_name = serializers.CharField(
+        source="zone.name",
+        read_only=True
+    )
+
+    class Meta:
+        model = Sensor
+        fields = [
+            "id",
+            "serial_number",
+            "sensor_type",
+            "sensor_type_display",
+            "zone",
+            "zone_name",
+            "status",
+            "last_seen_at",
+        ]
+        read_only_fields = fields

@@ -30,7 +30,7 @@ DEBUG = os.environ.get("DEBUG", "False") == "True"
 
 ALLOWED_HOSTS = os.environ.get(
     "ALLOWED_HOSTS",
-    "mine-safe.onrender.com"
+    "mine-safe.onrender.com,localhost,127.0.0.1"
 ).split(",")
 
 
