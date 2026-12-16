@@ -42,10 +42,16 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
-    'django.contrib.staticfiles',"accounts" , "alerts" , "monitoring" , "rest_framework" ,"rest_framework_simplejwt" , "drf_spectacular"
+    'django.contrib.staticfiles',"accounts" , "alerts" , "monitoring" , "rest_framework" ,"rest_framework_simplejwt" , "drf_spectacular" , "corsheaders",
+]
+
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:8080",
+    # Add the actual deployed frontend origin here.
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
