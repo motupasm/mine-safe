@@ -12,7 +12,13 @@ class AlertRule(models.Model):
         BELOW = "below" , "Unsafe when below limit"
         
     id = models.UUIDField(primary_key=True , default=uuid.uuid4 , editable=False)
-    zone = models.ForeignKey(MineZone, null=True, on_delete=models.CASCADE , related_name="alerts")
+    zone = models.ForeignKey(
+    MineZone,
+    null=True,
+    blank=True,
+    on_delete=models.CASCADE,
+    related_name="alerts",
+)
     sensor_type = models.CharField(max_length=20 , choices=Sensor.SensorType.choices)
     direction = models.CharField(max_length=5 , choices=Direction.choices , default=Direction.ABOVE)
     warning_level = models.FloatField()
