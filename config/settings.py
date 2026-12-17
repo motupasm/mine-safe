@@ -30,7 +30,7 @@ DEBUG = os.environ.get("DEBUG", "False") == "True"
 
 ALLOWED_HOSTS = os.environ.get(
     "ALLOWED_HOSTS",
-    "mine-safe.onrender.com,localhost,127.0.0.1","192.168.0.29"
+    "mine-safe.onrender.com,localhost,127.0.0.1"
 ).split(",")
 
 
@@ -47,7 +47,8 @@ INSTALLED_APPS = [
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
-    # Add the actual deployed frontend origin here.
+    "http://127.0.0.1:8080",
+    "http://192.168.0.29:8080",
 ]
 
 MIDDLEWARE = [
